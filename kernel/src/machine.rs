@@ -1,0 +1,83 @@
+//! Machine-language assists: the small routines V6 wrote in PDP-11 assembly
+//! in sys/conf/m40.s, redone for AArch64.
+
+use core::arch::{asm, global_asm};
+
+use crate::user::Rsav;
+
+// savu_retu, the context switch.
+global_asm!(include_str!("machine.s"));
+
+unsafe extern "C" {
+    /// Save the running context into `*save` and resume the one in `*load`.
+    ///
+    /// V6: sys/conf/m40.s:_savu and _retu. Defined in machine.s.
+    ///
+    /// # Safety
+    /// `load` must hold a context saved by an earlier savu_retu, or one
+    /// built by `user::fresh`, whose stack is still intact. Interrupts must
+    /// be masked.
+    pub fn savu_retu(save: *mut Rsav, load: *const Rsav);
+
+    /// Where a new process first runs. Defined in vectors.s; never called,
+    /// only used as an address.
+    pub fn forkret();
+}
+
+/// Wait for an interrupt.
+///
+/// V6: sys/conf/m40.s:_idle. Like V6's, it allows interrupts for the length
+/// of the wait and then puts the old priority back.
+pub fn idle() {
+    let s = getps();
+    spl0();
+    // SAFETY: wfi only suspends the core until an interrupt is pending. It
+    // touches no memory and no registers.
+    unsafe { asm!("wfi", options(nomem, nostack, preserves_flags)) }
+    setps(s);
+}
+
+/// Allow all interrupts.
+///
+/// V6: sys/conf/m40.s:_spl0.
+pub fn spl0() {
+    // SAFETY: clears the I bit of the interrupt mask. Unmasking IRQs is safe
+    // because the exception vectors are installed before main runs.
+    unsafe { asm!("msr daifclr, #2", options(nomem, nostack, preserves_flags)) }
+}
+
+/// Hold off interrupts.
+///
+/// V6: sys/conf/m40.s:_spl6, which holds off devices at priority 6 and
+/// below. We have one level: every spl above 0 masks all IRQs (CLAUDE.md).
+pub fn spl6() {
+    spl7();
+}
+
+/// Hold off all interrupts.
+///
+/// V6: sys/conf/m40.s:_spl7.
+pub fn spl7() {
+    // SAFETY: sets the I bit of the interrupt mask. Masking IRQs cannot
+    // violate memory safety.
+    unsafe { asm!("msr daifset, #2", options(nomem, nostack, preserves_flags)) }
+}
+
+/// Read the interrupt mask, to put back later with `setps`.
+///
+/// V6: the expression `PS->integ`, as in `s = PS->integ;`.
+pub fn getps() -> u64 {
+    let s: u64;
+    // SAFETY: reads the DAIF system register, which has no side effects.
+    unsafe { asm!("mrs {}, daif", out(reg) s, options(nomem, nostack, preserves_flags)) }
+    s
+}
+
+/// Put back an interrupt mask read by `getps`.
+///
+/// V6: the assignment `PS->integ = s;`.
+pub fn setps(s: u64) {
+    // SAFETY: writes the DAIF system register, which only masks or unmasks
+    // interrupts.
+    unsafe { asm!("msr daif, {}", in(reg) s, options(nomem, nostack, preserves_flags)) }
+}

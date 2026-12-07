@@ -1,0 +1,11 @@
+[package]
+name = "user"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+# The programs go on a 1 MiB disk: leave out the symbol table, which only a
+# debugger reads.
+[profile.release]
+strip = true

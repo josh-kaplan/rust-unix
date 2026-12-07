@@ -1,0 +1,58 @@
+: The contents of the root filesystem. mkfs reads this file and builds
+: fs.img from it. A line that starts with a colon is a comment.
+:
+: First, two numbers: the size of the filesystem in 512-byte blocks, and how
+: many of those blocks hold inodes (16 inodes to a block).
+
+2048 16
+
+: Then the root directory, and inside it, one line per file:
+:
+:   name  type-and-mode  uid  gid  contents
+:
+: type-and-mode is six characters. The first is the type: - for a regular
+: file, d for a directory, b or c for a block or character device. The second
+: is u for set-user-id, the third g for set-group-id, or - for neither. The
+: last three are the permissions in octal, as for chmod.
+:
+: The contents of a regular file is the name of a file to copy, looked for
+: from this directory. The contents of a directory is more lines like these,
+: ended by a $.
+:
+: The programs are the ELF files that cargo builds from user/src/bin.
+
+: The contents of a device file is two numbers, the major and minor device
+: numbers: which driver, and which of that driver's devices. The console is
+: character device 0, 0 (kernel/src/conf.rs:cdevsw).
+
+d--755 0 0
+	bin	d--755 0 0
+		cat	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/cat
+		cp	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/cp
+		crash	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/crash
+		echo	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/echo
+		ed	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/ed
+		expr	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/expr
+		ln	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/ln
+		ls	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/ls
+		mkdir	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/mkdir
+		mv	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/mv
+		pwd	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/pwd
+		rm	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/rm
+		rmdir	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/rmdir
+		sh	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/sh
+		sync	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/sync
+		test	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/test
+		wc	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/wc
+	$
+	dev	d--755 0 0
+		console	c--622 0 0 0 0
+	$
+	etc	d--755 0 0
+		demo	---644 0 0 demo
+		init	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/init
+		motd	---644 0 0 motd
+	$
+	tmp	d--777 0 0
+	$
+$

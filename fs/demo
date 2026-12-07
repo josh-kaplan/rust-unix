@@ -1,0 +1,22 @@
+# A file of commands for the shell. Run it with:  sh /etc/demo 3
+# It counts to its argument, or to 5 without one.
+
+if test $# -lt 1
+then
+	n=5
+else
+	n=$1
+fi
+
+i=1
+while test $i -le $n
+do
+	if test `expr $i % 2` = 0
+	then
+		echo $i is even
+	else
+		echo $i is odd
+	fi
+	i=`expr $i + 1`
+done
+echo "counted to $n in $0"

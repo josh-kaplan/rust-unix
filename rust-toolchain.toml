@@ -1,0 +1,5 @@
+[toolchain]
+channel = "stable"
+targets = ["aarch64-unknown-none-softfloat"]
+# llvm-tools provides llvm-objcopy, which turns the ELF into kernel8.img.
+components = ["rustfmt", "clippy", "llvm-tools"]
