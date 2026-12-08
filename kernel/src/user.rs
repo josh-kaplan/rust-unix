@@ -220,6 +220,23 @@ pub unsafe fn fresh(i: usize, frame: &Frame) {
     }
 }
 
+/// For the tests that run on the build machine: the registers process i
+/// will leave the kernel with the first time it runs, which `fresh` put at
+/// the top of its kernel stack. On the Pi only vectors.s:forkret reads
+/// them. Nothing does in a test, where no process ever returns to user
+/// mode, so a test asks for them here.
+///
+/// # Safety
+/// Process i must have been made by `fresh`, and nothing may have used its
+/// kernel stack since. (In a test nothing ever does.)
+#[cfg(test)]
+pub unsafe fn frame(i: usize) -> Frame {
+    let sp = U[i].kstack() - size_of::<Frame>();
+    // SAFETY: the caller guarantees that the frame `fresh` wrote at sp is
+    // still there, and that nothing else is using U[i]'s stack.
+    unsafe { *(sp as *const Frame) }
+}
+
 // u_error codes
 // V6: sys/user.h. Added as the code that uses them arrives.
 pub const EFAULT: u8 = 106;

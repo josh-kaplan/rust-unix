@@ -1,5 +1,9 @@
 //! Machine-language assists: the small routines V6 wrote in PDP-11 assembly
 //! in sys/conf/m40.s, redone for AArch64.
+//!
+//! The tests that run on the build machine replace this module with
+//! host/machine.rs, which has the same functions and no assembly
+//! (docs/notes/027-host-tests.md).
 
 use core::arch::{asm, global_asm};
 
@@ -81,4 +85,41 @@ pub fn setps(s: u64) {
     // SAFETY: writes the DAIF system register, which only masks or unmasks
     // interrupts.
     unsafe { asm!("msr daif, {}", in(reg) s, options(nomem, nostack, preserves_flags)) }
+}
+
+/// Make the user address space whose level-1 table is at physical address
+/// l1 the one the MMU uses for low (user) addresses. If l1 is 0 there is
+/// none, and every low address faults.
+///
+/// V6: the loop in sys/ken/main.c:sureg that stores the prototypes into the
+/// segmentation registers, "*rp++ = *up++ + a;". That is C in V6, because a
+/// PDP-11 device register is a memory address. Ours are system registers,
+/// which only an instruction can reach.
+///
+/// # Safety
+/// l1 must be 0 or the level-1 table of a user address space that mmu.rs
+/// built and has not freed.
+pub unsafe fn loadvm(l1: usize) {
+    // SAFETY: changing TTBR0 and TCR_EL1.EPD0 changes only what low (user)
+    // addresses mean; the kernel runs entirely in the high half. The caller
+    // answers for l1.
+    unsafe {
+        let mut tcr: u64;
+        asm!("mrs {}, tcr_el1", out(reg) tcr, options(nomem, nostack, preserves_flags));
+        if l1 == 0 {
+            tcr |= 1 << 7; // EPD0: no user memory, every low address faults
+        } else {
+            tcr &= !(1 << 7);
+            asm!("msr ttbr0_el1, {}", in(reg) l1, options(nomem, nostack, preserves_flags));
+        }
+        asm!("msr tcr_el1, {}", in(reg) tcr, options(nomem, nostack, preserves_flags));
+        // Forget cached translations: they belong to the previous process.
+        asm!(
+            "isb",
+            "tlbi vmalle1",
+            "dsb nsh",
+            "isb",
+            options(nomem, nostack, preserves_flags)
+        );
+    }
 }

@@ -1,9 +1,12 @@
 # Build kernel/kernel8.img and run it in QEMU.
 #
-#   make        build kernel/kernel8.img
-#   make run    boot it in QEMU with the serial console on this terminal
-#               (quit with Ctrl-C)
-#   make clean  remove everything that was built
+#   make            build kernel/kernel8.img
+#   make run        boot it in QEMU with the serial console on this terminal
+#                   (quit with Ctrl-C)
+#   make test-host  run the tests that need no QEMU: mkfs's, and the tests
+#                   of the kernel's logic (kernel/src/tests)
+#   make lint       check formatting, and run clippy, over every package
+#   make clean      remove everything that was built
 #
 # The kernel, the user programs and mkfs are three separate cargo packages.
 # Each is built from inside its own directory, because that is where cargo
@@ -49,6 +52,31 @@ $(IMG): fs/fs.img
 
 run: $(IMG)
 	qemu-system-aarch64 -M raspi3b -kernel $(IMG) -display none -serial stdio
+
+# The tests that run on this machine, with no QEMU.
+#
+# The kernel's are the kernel itself, built as an ordinary program for this
+# machine (--target $(HOST), in place of the Pi that kernel/.cargo/config.toml
+# names) with stand-ins for the hardware (kernel/src/host), and run by cargo's
+# test harness. The RAM disk in that program is fs/fs.img, as in the real
+# kernel, so the image is built first. See docs/notes/027-host-tests.md.
+.PHONY: test-host lint
+
+test-host: fs/fs.img
+	cd mkfs && cargo test
+	cd kernel && cargo test --target $(HOST)
+
+# Formatting and clippy, with every warning an error. The kernel is checked
+# twice: as it is built for the Pi, and as it is built for the tests, which
+# is the only build that has the tests and the stand-ins in it.
+lint: fs/fs.img
+	cd mkfs && cargo fmt --check
+	cd mkfs && cargo clippy --release --all-targets -- -D warnings
+	cd user && cargo fmt --check
+	cd user && cargo clippy --release -- -D warnings
+	cd kernel && cargo fmt --check
+	cd kernel && cargo clippy --release -- -D warnings
+	cd kernel && cargo clippy --target $(HOST) --tests -- -D warnings
 
 clean:
 	cd kernel && cargo clean
