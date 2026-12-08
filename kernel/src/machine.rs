@@ -49,7 +49,8 @@ pub fn spl0() {
 /// Hold off interrupts.
 ///
 /// V6: sys/conf/m40.s:_spl6, which holds off devices at priority 6 and
-/// below. We have one level: every spl above 0 masks all IRQs (CLAUDE.md).
+/// below. We have one level: every spl above 0 masks all IRQs
+/// (docs/adr/0006-one-interrupt-level.md).
 pub fn spl6() {
     spl7();
 }

@@ -19,7 +19,9 @@
 : from this directory. The contents of a directory is more lines like these,
 : ended by a $.
 :
-: The programs are the ELF files that cargo builds from user/src/bin.
+: The programs are the ELF files that cargo builds from user/src/bin. Each
+: has a manual page in /usr/man/man1, which the Makefile makes from the
+: comment at the top of its source file.
 
 : The contents of a device file is two numbers, the major and minor device
 : numbers: which driver, and which of that driver's devices. The console is
@@ -35,6 +37,7 @@ d--755 0 0
 		expr	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/expr
 		ln	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/ln
 		ls	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/ls
+		man	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/man
 		mkdir	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/mkdir
 		mv	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/mv
 		pwd	---755 0 0 ../user/target/aarch64-unknown-none-softfloat/release/pwd
@@ -54,5 +57,30 @@ d--755 0 0
 		motd	---644 0 0 motd
 	$
 	tmp	d--777 0 0
+	$
+	usr	d--755 0 0
+		man	d--755 0 0
+			man1	d--755 0 0
+			cat.1	---644 0 0 ../user/target/man/cat.1
+			cp.1	---644 0 0 ../user/target/man/cp.1
+			crash.1	---644 0 0 ../user/target/man/crash.1
+			echo.1	---644 0 0 ../user/target/man/echo.1
+			ed.1	---644 0 0 ../user/target/man/ed.1
+			expr.1	---644 0 0 ../user/target/man/expr.1
+			init.1	---644 0 0 ../user/target/man/init.1
+			ln.1	---644 0 0 ../user/target/man/ln.1
+			ls.1	---644 0 0 ../user/target/man/ls.1
+			man.1	---644 0 0 ../user/target/man/man.1
+			mkdir.1	---644 0 0 ../user/target/man/mkdir.1
+			mv.1	---644 0 0 ../user/target/man/mv.1
+			pwd.1	---644 0 0 ../user/target/man/pwd.1
+			rm.1	---644 0 0 ../user/target/man/rm.1
+			rmdir.1	---644 0 0 ../user/target/man/rmdir.1
+			sh.1	---644 0 0 ../user/target/man/sh.1
+			sync.1	---644 0 0 ../user/target/man/sync.1
+			test.1	---644 0 0 ../user/target/man/test.1
+			wc.1	---644 0 0 ../user/target/man/wc.1
+			$
+		$
 	$
 $

@@ -1,8 +1,9 @@
 //! Sleep, wakeup and the process switch.
 //!
 //! V6: sys/ken/slp.c. Translated: sleep, wakeup, setrun, setpri, sched,
-//! swtch, newproc. Not yet: expand. Swapping is dropped (CLAUDE.md), which removes most of
-//! sched and some lines elsewhere; each place says so.
+//! swtch, newproc. Not yet: expand. Swapping is dropped
+//! (docs/adr/0004-no-swapping.md), which removes most of sched and some
+//! lines elsewhere; each place says so.
 
 use core::sync::atomic::{AtomicI8, AtomicU8, AtomicUsize, Ordering::Relaxed};
 
@@ -64,7 +65,7 @@ pub fn chan<T>(x: &T) -> usize {
 /// caller that went back to sleep instead would loop for ever, since this
 /// would return true again at once.
 ///
-/// This is our one large departure from V6 in this file (owner's decision,
+/// This is our one large departure from V6 in this file (developer's decision,
 /// docs/notes/025-signals.md). V6's sleep does not return in that case: it
 /// jumps straight back into trap, "aretu(u.u_qsav)", discarding every
 /// function call in between. The callers of a sleep with pri>=0 are

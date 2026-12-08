@@ -5,7 +5,7 @@
 //! text and the data. sys/ken/sys1.c:exec reads those words itself ("read
 //! in first 8 bytes of file for segment sizes"). Ours are ELF files, which
 //! is what the Rust toolchain produces and what every current system
-//! loads (owner's decision, docs/notes/018-exec.md).
+//! loads (developer's decision, docs/notes/018-exec.md).
 //!
 //! An ELF file starts with a file header. It says what kind of machine the
 //! program is for, the address to start it at, and where in the file to

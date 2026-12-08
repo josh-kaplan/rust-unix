@@ -1,7 +1,26 @@
-//! cat: copy files, or with no arguments the standard input, to the
-//! standard output.
+//! NAME
+//!     cat
 //!
-//! V6: source/s1/cat.s.
+//! SYNOPSIS
+//!     cat [file ...]
+//!
+//! DESCRIPTION
+//!     copy files, or with no arguments the standard input, to the
+//!     standard output.
+//!
+//! EXAMPLES
+//!     cat file1 file2
+//!     cat > output
+//!
+//! SEE ALSO
+//!     ls(1), echo(1), man(1)
+//!
+//! HISTORY
+//!
+//!     V6: source/s1/cat.s
+//!
+//! BUGS
+//!     Plenty, I'm sure.
 
 #![no_std]
 #![no_main]

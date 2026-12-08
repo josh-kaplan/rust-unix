@@ -33,14 +33,23 @@ The key things I wanted to get out of this project were:
 Raspberry Pi 3 B+ in part because I had one available and because it could be easily emulated.
 3. Explore agentic capabilities and identifying the right balance of work between agent and human. My intent was to focus on system-level understanding while having the agent write much of the code itself.
 
+A key goal of this project is to explore how to use agentic engineering effectively, and perhaps more importantly understand its limitations, as I use
+it to do large amounts of development in a domain I don't have deep expertise in. The goal is to better understand how to understand when using agents extensively.
+
+To do this, I am focusing heavily on how to steer the agent to build the right
+set of system documents that benefit both the agent workflow and my own understanding of the system. This is very much an open problem.
+
 ## Quick Start (QEMU Emulator)
 
 To get started, you need Rust installed on your system. You can install Rust using [rustup](https://rustup.rs/). You also need QEMU to emulate the Raspberry Pi 3 B+.
 
+From the top of the repository:
+
 ```sh
-cd kernel
 make run
 ```
+
+This builds everything and boots it in QEMU, with the serial console on your terminal. Quit with Ctrl-C.
 
 ## License 
 

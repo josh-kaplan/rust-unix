@@ -42,7 +42,7 @@ fn main(_args: Args) -> usize {
                 let _ = dup(0);
                 let _ = dup(0);
                 if first {
-                    print(b"\nos-unix-v6: the commands are in /bin\n");
+                    print(b"\nos-unix-v6: the commands are in /bin, and \"man ls\" describes ls\n");
                 }
                 // Become the shell.
                 let e = exec(b"/bin/sh", &[b"sh"]);
