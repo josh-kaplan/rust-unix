@@ -3,8 +3,9 @@
 What has been built, in the order it was built, and what comes next. **The developer sets the order** and may change it.
 Each item is one or more small steps, and each step has a note in `docs/notes/` that explains it.
 
-**Where we are (2026-12-07):** milestones 1 to 11 are complete: an interactive system in QEMU with a shell, an
-editor, pipes, scripts and signals, on a RAM disk. Milestone 12 has begun. Nothing has run on a real Pi yet.
+**Where we are (2026-12-08):** milestones 1 to 11 are complete: an interactive system in QEMU with a shell, an
+editor, pipes, scripts and signals, on a RAM disk. Milestone 12 has begun. Milestone 13, finishing the
+translation of the V6 kernel and giving the system a test suite, is in progress. Nothing has run on a real Pi yet.
 
 What the system must eventually do is in [requirements.md](requirements.md). What it is today is in
 [architecture.md](architecture.md).
@@ -57,6 +58,51 @@ What the system must eventually do is in [requirements.md](requirements.md). Wha
     - First boot on the real Pi. This depends on none of the above and can be done at any time.
     - Still open, in no order: `&` and `kill`; functions for signals; scripts run by name; the
       `idiomatic:` pass and the measurement of Rust against C.
+13. **Finish the translation, with tests** (set as a milestone on 2026-12-08). Three goals, worked on together:
+    every part of the V6 kernel is either translated into Rust or deliberately left out with a recorded reason;
+    the system has a test suite and a written test plan, so that someone who was not there can check that it
+    works; and the systems engineering documents are rewritten for people to read.
+
+    This milestone is being built where there is no QEMU. Everything in it is compiled, linted, and tested on
+    the build machine as far as that goes. **None of it has been run in QEMU or on a Pi until its entry below
+    says so.** The test suite and the test plan (`docs/test-plan.md`, which the first step adds) exist so that
+    the first such run can be made by someone else.
+
+    The order below is the order of the work. It was chosen by the agent doing the work, so that each step
+    builds on the one before, and the developer may change it. Each step is one idea and has its own note.
+
+    - **A way to test.** Tests of the kernel's logic that run on the build machine with `cargo test`; a test
+      program and test scripts that run inside the system; and a runner that boots the system in QEMU, types at
+      its console, and checks what comes back (`make test`).
+    - **The clock in full** (`clock.c`): callouts and `timeout`, the time each process has used, priorities
+      that fall as a process uses the processor, and the system calls that depend on them (`sleep`, `times`,
+      `nice`, `stime`, `profil`).
+    - **Users and permissions** (`sys4.c`, `fio.c:owner`): `getuid`, `setuid`, `getgid`, `setgid`, `chmod`,
+      `chown`. This is the kernel's part of the "Users" item in milestone 12. The programs `login` and `su`,
+      and `/etc/passwd`, stay there.
+    - **The terminal driver** (`tty.c`, `kl.c`, `partab.c`, and the character lists of `m40.s`), in place of the
+      stand-in, with `stty` and `gtty`, and the device `/dev/tty` (`sys.c`).
+    - **Processes that grow** (`sys1.c:sbreak`, `sig.c:grow`, `slp.c:expand`): the `break` system call, and a
+      stack that grows when the program reaches below it.
+    - **Shared text** (`text.c`): processes running the same program share one copy of its code.
+    - **Signals in full** (`sig.c`): a function in the program for a signal, the file `core`, and tracing
+      (`ptrace`).
+    - **Mounting a second filesystem** (`sys3.c`: `smount`, `sumount`, `getmdev`), with a second RAM disk to
+      mount.
+    - **The remaining pieces:** raw input and output (`bio.c:physio`), the memory devices and `/dev/null`
+      (`mem.c`), `prf.c:deverror`, `nami.c:schar`, and whatever the function-by-function check against V6
+      still finds.
+    - **The documents.** A matrix that accounts for every function of the V6 kernel; the test plan; the
+      architecture, requirements, interfaces and reference documents rewritten with their background.
+
+    Several of these steps need a design decision that belongs to the developer: how a signal function
+    returns, how text is shared under page tables, how a process grows, what the terminal does with the keys
+    of a modern keyboard, how the kernel is tested without hardware. Each is recorded as a *Provisional*
+    decision record, to be confirmed or changed.
+
+    Not in this milestone: swapping and the PDP-11's device drivers, which stay left out
+    ([ADR-0003](adr/0003-drop-pdp11-specifics.md), [ADR-0004](adr/0004-no-swapping.md)); the SD card; the
+    real Pi; `login` and the other programs of milestone 12; the `idiomatic:` pass.
 
 ## Not yet scheduled
 
