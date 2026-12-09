@@ -1,0 +1,8 @@
+# For the runner's own tests: text that must not appear, and does.
+
+title: text that must be absent fails
+verifies: KRN-1
+
+type: nosuch
+absent: not found
+expect: "% "

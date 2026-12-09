@@ -19,6 +19,7 @@ pub const PGSIZE: usize = 4096;
 /// which we do not ask yet. All Pi 3 models have far more than this.
 pub const PHYSTOP: usize = 128 * 1024 * 1024;
 
+#[cfg(not(test))]
 unsafe extern "C" {
     /// The first byte after the kernel, from link.ld. Only its address
     /// means anything.
@@ -26,14 +27,22 @@ unsafe extern "C" {
 }
 
 /// The physical address of the end of the kernel image, BSS and boot stack.
+#[cfg(not(test))]
 pub fn end() -> usize {
     &raw const __end as usize - KERNBASE
 }
 
 /// The kernel virtual address of a physical address.
+#[cfg(not(test))]
 pub const fn p2v(pa: usize) -> usize {
     pa + KERNBASE
 }
+
+// The tests on the build machine have no memory at KERNBASE and no link.ld.
+// Their stand-in for physical memory says where it ends and where each page
+// of it is (host/machine.rs).
+#[cfg(test)]
+pub use crate::machine::{end, p2v};
 
 /// One page table at any level: 512 eight-byte entries, exactly one page.
 #[repr(C, align(4096))]
@@ -106,10 +115,10 @@ static KL2: Table = {
 // V6: estabur and sureg in sys/ken/main.c, and fubyte/subyte in
 // sys/conf/m40.s. See docs/notes/008-user-mode.md.
 
-use core::arch::asm;
 use core::sync::atomic::AtomicU8;
 use core::sync::atomic::Ordering::Relaxed;
 
+use crate::machine::loadvm;
 use crate::malloc::{coremap, malloc, mfree};
 use crate::user::{u, up};
 
@@ -393,28 +402,10 @@ pub fn freevm(l1: usize) {
 #[unsafe(no_mangle)]
 pub extern "C" fn sureg() {
     let l1 = u().u_pgtbl.load(Relaxed);
-    // SAFETY: l1 is either 0 or the level-1 table built by estabur for this
-    // process. Changing TTBR0 and TCR_EL1.EPD0 changes only what low (user)
-    // addresses mean; the kernel runs entirely in the high half.
-    unsafe {
-        let mut tcr: u64;
-        asm!("mrs {}, tcr_el1", out(reg) tcr, options(nomem, nostack, preserves_flags));
-        if l1 == 0 {
-            tcr |= 1 << 7; // EPD0: no user memory, every low address faults
-        } else {
-            tcr &= !(1 << 7);
-            asm!("msr ttbr0_el1, {}", in(reg) l1, options(nomem, nostack, preserves_flags));
-        }
-        asm!("msr tcr_el1, {}", in(reg) tcr, options(nomem, nostack, preserves_flags));
-        // Forget cached translations: they belong to the previous process.
-        asm!(
-            "isb",
-            "tlbi vmalle1",
-            "dsb nsh",
-            "isb",
-            options(nomem, nostack, preserves_flags)
-        );
-    }
+    // SAFETY: l1 is either 0 or the level-1 table built for this process by
+    // estabur, exec or copyvm, which is freed only after the process has
+    // stopped using it (exec, exit).
+    unsafe { loadvm(l1) }
 }
 
 /// Check that the running process may access user address va (for writing,

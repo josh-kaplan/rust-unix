@@ -1,8 +1,13 @@
 //! The os-unix-v6 kernel: UNIX Sixth Edition, ported to Rust on the
 //! Raspberry Pi 3 B+.
 
-#![no_std]
-#![no_main]
+// Built for the tests that run on the build machine (cargo test), the kernel
+// is an ordinary program, with the standard library and the test harness's
+// main. Each line below that mentions `test` is there for that build and
+// changes nothing in the kernel built for the Pi. See
+// docs/notes/027-host-tests.md.
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 // Translated code keeps V6's names (proc, lbolt, runrun), which are lower case.
 #![allow(non_upper_case_globals)]
 
@@ -17,6 +22,9 @@ mod filsys;
 mod fio;
 mod iget;
 mod inode;
+// The three modules that touch the hardware (machine, timer, uart) are
+// replaced by stand-ins in src/host when the kernel is built for the tests.
+#[cfg_attr(test, path = "host/machine.rs")]
 mod machine;
 mod malloc;
 mod mmu;
@@ -35,14 +43,19 @@ mod sys2;
 mod sys3;
 mod sys4;
 mod sysent;
+#[cfg_attr(test, path = "host/timer.rs")]
 mod timer;
 mod trap;
 mod tty;
+#[cfg_attr(test, path = "host/uart.rs")]
 mod uart;
 mod user;
 
-use core::arch::global_asm;
-use core::panic::PanicInfo;
+#[cfg(test)]
+mod tests;
+
+#[cfg(not(test))]
+use core::{arch::global_asm, panic::PanicInfo};
 
 use core::sync::atomic::Ordering::Relaxed;
 
@@ -60,8 +73,10 @@ use trap::Frame;
 use user::u;
 
 // The entry point, _start. It sets up a stack and calls main.
+#[cfg(not(test))]
 global_asm!(include_str!("boot.s"));
 // The exception vector table and register save/restore.
+#[cfg(not(test))]
 global_asm!(include_str!("vectors.s"));
 
 /// Initialization code. Called from boot.s as soon as a stack has been
@@ -71,8 +86,13 @@ global_asm!(include_str!("vectors.s"));
 /// skeleton of V6's main, with each stage we have not built left as a
 /// comment. Stages get filled in as their subsystems land. The line numbers
 /// below are lines of sys/ken/main.c.
-#[unsafe(no_mangle)]
-pub extern "C" fn main() -> ! {
+///
+/// (For the tests: the name main is not exported, because it belongs to the
+/// test harness's own main, and the function is "C-unwind", not "C", because
+/// the tests leave it by unwinding when it switches to process 1. Neither
+/// makes any difference to the kernel built for the Pi, which cannot unwind.)
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub extern "C-unwind" fn main() -> ! {
     printf("Initializing kernel ...\n", &[]);
 
     // zero and free all of core
@@ -137,8 +157,10 @@ pub extern "C" fn main() -> ! {
 
 // The first user program, in assembly: four instructions that exec
 // /etc/init.
+#[cfg(not(test))]
 global_asm!(include_str!("icode.s"));
 
+#[cfg(not(test))]
 unsafe extern "C" {
     /// The start and the end of the program in icode.s. Only their
     /// addresses mean anything.
@@ -149,6 +171,7 @@ unsafe extern "C" {
 /// The bytes of the first user program.
 ///
 /// V6: sys/ken/main.c:icode, an array of eleven words.
+#[cfg(not(test))]
 fn icode_bytes() -> &'static [u8] {
     let start = &raw const icode;
     let len = &raw const eicode as usize - start as usize;
@@ -157,8 +180,15 @@ fn icode_bytes() -> &'static [u8] {
     unsafe { core::slice::from_raw_parts(start, len) }
 }
 
+// The build machine need not be an AArch64 one, so the tests cannot assemble
+// icode.s. The stand-in has the same bytes, written out.
+#[cfg(test)]
+use machine::icode_bytes;
+
 /// A panic raised by Rust itself (a failed bounds check, an overflow, ...)
-/// goes to V6's panic.
+/// goes to V6's panic. (In the tests it is an ordinary Rust panic, which
+/// fails the test.)
+#[cfg(not(test))]
 #[panic_handler]
 fn rust_panic(info: &PanicInfo) -> ! {
     prf::panic(info.message().as_str().unwrap_or("rust panic"))

@@ -77,8 +77,12 @@ impl Frame {
 /// V6: sys/ken/trap.c:trap. Device interrupts also arrive here, which they
 /// do not in V6: there the vector table sends each device straight to its
 /// handler (low.s: "kwlp: jsr r0,call; _clock").
+///
+/// ("C-unwind" and not "C" for the tests on the build machine, which leave
+/// trap by unwinding when the kernel switches process or panics. It makes no
+/// difference to the kernel built for the Pi, which cannot unwind.)
 #[unsafe(no_mangle)]
-pub extern "C" fn trap(dev: usize, frame: &mut Frame, esr: usize, far: usize) {
+pub extern "C-unwind" fn trap(dev: usize, frame: &mut Frame, esr: usize, far: usize) {
     if (dev == 5 || dev == USER + 1) && (timer::pending() || uart::pending()) {
         // An IRQ, from the kernel (5) or from a user program (9). Ask each
         // device we know whether it is the one.
