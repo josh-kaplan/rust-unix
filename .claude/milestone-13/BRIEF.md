@@ -15,8 +15,22 @@ Pi 3 B+). An orchestrator coordinates you. Read this whole brief first. The file
 ## Rules that override CLAUDE.md for this milestone
 
 - The developer HAS asked for commits, pushes and a pull request on branch `claude/unix-rust-clone-7fcxml`
-  (PR #1). **Commit and push when your task prompt tells you to, exactly as it says, and at no other time.**
-  Never force-push, rebase published commits, amend a pushed commit, or push to any other branch.
+  (PR #1), but **only the orchestrator commits and pushes.** The permission system refuses `git commit` and
+  `git push` to every other agent: do not try them, and do not look for another way. Hand your work over like
+  this instead, when it is complete and the gates are clean:
+  1. `git status --short`, and look at every path.
+  2. Stage exactly the files of the commit, by name (`git add <path> ...`). Never `git add -A` or `git add .`.
+     Never stage anything under `target/`, an image file, or a scratch file.
+  3. Write the commit message to the file your task prompt names: the tag and subject line; a blank line; the
+     body `docs/standards/commit-messages.md` requires (for a `translate:` commit, what differs from the C and
+     why: what the language or machine forced, each integer widened, anything made memory-safe, anything left
+     out as PDP-11-specific or swapping; always what was tested and where, and what was not: QEMU, the Pi).
+     No trailer lines: the orchestrator adds them.
+  4. Stop, and say so in your final message. Do not touch the index or the staged files again.
+  Never reset, stash, checkout, rebase, amend or otherwise change git state beyond `git add`.
+- **Work in pieces that finish in about half an hour.** The machine is reset without warning and a reset loses
+  everything not yet pushed. If you are running long, hand over what is complete and clean, and say what is
+  left.
 - "Stop and ask at decision points": nobody is available to ask. Where a design decision belongs to the
   developer, follow the design you were given (`PLAN.md` here, and any design your prompt names). If you must
   choose something it does not cover, choose the simplest option, record it as **Provisional**, and report it.
@@ -29,7 +43,7 @@ Pi 3 B+). An orchestrator coordinates you. Read this whole brief first. The file
 - **The machine is small and it is reset without warning: 3 processors, 2.5 GiB of memory, shared by every
   agent.** A reset loses everything that is not pushed. So: run one cargo or make command at a time, never in
   the background; set `export CARGO_BUILD_JOBS=2` in every shell command that builds; never copy the source
-  tree; delete scratch files you make; and commit and push at the points your task prompt names.
+  tree; delete scratch files you make.
 - What you can run: `make` (from the top: user programs, filesystem image, kernel), `cargo fmt --check` and
   `cargo clippy --release -- -D warnings` inside each package, host tests (`make test-host` once it exists;
   `cargo test` in `mkfs/` always). `cargo` in `kernel/` needs `fs/fs.img`: run `make` first.
@@ -74,6 +88,6 @@ Read `docs/standards/rust.md`, `traceability.md` and `security.md`. In short:
 
 ## Your final message
 
-It is read by the orchestrator, not a person. Make it a precise report: commits made (hashes) and whether the
-push succeeded; files changed; what you ran and the result (quote failures verbatim); every deviation from the
-design; every provisional choice; anything unfinished; the doc deltas. No padding.
+It is read by the orchestrator, not a person. Make it a precise report: what is staged and where the commit
+message is; what you ran and the result (quote failures verbatim); every deviation from the design; every
+provisional choice; anything unfinished; the doc deltas. No padding.

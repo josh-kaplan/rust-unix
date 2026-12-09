@@ -2,6 +2,19 @@
 
 The orchestrator's working plan. The public statement of the milestone is in `docs/roadmap.md`.
 
+## How the work is run
+
+- The orchestrator (the main session) runs one step at a time with ordinary subagents, in the foreground, so
+  that it is there when they finish: one agent working on code in the main checkout, and at most two agents
+  working on documents in a separate, documents-only worktree. Each agent gets a piece that finishes in about
+  half an hour.
+- Agents cannot commit. They stage their files and write a commit message; the orchestrator checks the gates,
+  commits, adds the trailers and pushes, straight away. The machine has been reset twice, and each time
+  everything unpushed was lost.
+- A step is: implement (in pieces, each pushed), then one independent review, then fixes pushed as a `fix:`
+  commit (code) and a `docs:` commit (documents only).
+- The log at the end of this file says what is done.
+
 ## Steps, in order
 
 | Id | Step | Note | Decision record | Commit tag |
@@ -176,3 +189,15 @@ See `designs/t2-system-tests.md`.
 13. `sys2.rs:open`: `+ 1` on a user-controlled mode overflows in a build with overflow checks.
 14. `iget.rs:iwrite`: a file of exactly 2^24 bytes is stored with size 0 (V6's wrap).
 Also: about 28 comments in the kernel are stale ("Not yet: X" where X now exists, and the like).
+
+## Log
+
+- 2026-12-08: milestone added to the roadmap (a0e07a6). Working papers added (82ca379).
+- 2026-12-08: T1, first commit: the host test harness, 32 tests of the harness, main, malloc and mmu,
+  `make test-host`, `make lint`, ADR-0032 (e290723). Two faults recorded as `bug_` tests (mfree overflow;
+  `mmu.rs:protect` on an address with no page).
+- T1 still to do: tests for prf, bio, alloc, iget, nami, fio, subr, rdwri; then sys2, sys3, sys4, pipe; then
+  sys1, sig, slp, tty; then note 027 and the roadmap entry; then the review.
+- Documents still to do, all of them: v6-source.md, target-hardware.md, glossary.md, the standards, decision
+  record backgrounds, and the final pass (architecture, requirements, interfaces, traceability matrix, risks,
+  README map, the rules files' imports).
