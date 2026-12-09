@@ -43,9 +43,13 @@ mod main;
 mod malloc;
 mod mmu;
 mod nami;
+mod pipe;
 mod prf;
 mod rdwri;
 mod subr;
+mod sys2;
+mod sys3;
+mod sys4;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::AtomicUsize;
@@ -568,15 +572,27 @@ pub const PC: usize = 0x1000;
 
 // The numbers of the system calls the tests make. They are V6's
 // (sysent.rs).
+pub const FORK: usize = 2;
+pub const READ: usize = 3;
+pub const WRITE: usize = 4;
 pub const OPEN: usize = 5;
 pub const CLOSE: usize = 6;
+pub const WAIT: usize = 7;
 pub const CREAT: usize = 8;
 pub const LINK: usize = 9;
 pub const UNLINK: usize = 10;
 pub const CHDIR: usize = 12;
+pub const TIME: usize = 13;
 pub const MKNOD: usize = 14;
+pub const STAT: usize = 18;
+pub const SEEK: usize = 19;
 pub const GETPID: usize = 20;
+pub const FSTAT: usize = 28;
+pub const SYNC: usize = 36;
+pub const KILL: usize = 37;
 pub const DUP: usize = 41;
+pub const PIPE: usize = 42;
+pub const SIG: usize = 48;
 
 /// Make system call n as the running process, with x[0] to x[3] in
 /// registers x0 to x3. x0 is where V6 has r0 (a file descriptor, for the
@@ -609,6 +625,54 @@ pub fn sys(n: usize, x: [usize; 4]) -> Result<usize, u8> {
         Outcome::Returned(r) => r.result(),
         end => panic!("system call {n} did not return: {end:?}"),
     }
+}
+
+/// The read system call: read up to n bytes from descriptor fd into user
+/// memory. Returns the bytes that were read, or the error number.
+pub fn read_fd(fd: usize, n: usize) -> Result<Vec<u8>, u8> {
+    let mark = BRK.load(Relaxed);
+    let a = ubuf(n);
+    let got = sys(READ, [fd, a, n, 0]).map(|count| peek(a, count));
+    BRK.store(mark, Relaxed);
+    got
+}
+
+/// The write system call: write these bytes, from user memory, to
+/// descriptor fd. Returns how many were written, or the error number.
+pub fn write_fd(fd: usize, bytes: &[u8]) -> Result<usize, u8> {
+    let mark = BRK.load(Relaxed);
+    let a = ubuf(bytes.len());
+    poke(a, bytes);
+    let put = sys(WRITE, [fd, a, bytes.len(), 0]);
+    BRK.store(mark, Relaxed);
+    put
+}
+
+/// The pipe system call. Returns its two descriptors: the one to read
+/// from, which comes back in x0, and the one to write to, in x1.
+pub fn pipe() -> Result<(usize, usize), u8> {
+    match syscall(PIPE, [0; 4]) {
+        Outcome::Returned(r) => r.result().map(|x0| (x0, r.x1)),
+        end => panic!("pipe did not return: {end:?}"),
+    }
+}
+
+/// Run f with signal `sig` ignored, as a program does that has called
+/// signal(sig, 1), and put back what the program had asked for before.
+/// Returns what f returned, and whether the signal was sent meanwhile.
+///
+/// A signal that is not ignored ends the process on its way out of the
+/// system call (trap.rs calls issig and psig), and the process here is
+/// the test. One that is ignored stays in p_sig, where this finds it, and
+/// the signal system call that puts the old arrangement back makes the
+/// kernel forget it (sys4.rs:ssig).
+pub fn ignoring<T>(sig: usize, f: impl FnOnce() -> T) -> (T, bool) {
+    let was = sys(SIG, [0, sig, 1, 0]).expect("the signal can be ignored");
+    let x = f();
+    let sent = proc[me()].p_sig.load(Relaxed) as usize == sig;
+    assert_eq!(sys(SIG, [0, sig, was, 0]), Ok(1));
+    assert_eq!(proc[me()].p_sig.load(Relaxed), 0);
+    (x, sent)
 }
 
 /// An interrupt arrives while the kernel is running with interrupts on:
