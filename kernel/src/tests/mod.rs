@@ -34,28 +34,39 @@
 //! on as it would on the Pi (host/machine.rs says why), so `run` reports
 //! which it was, as an `Outcome`.
 
+mod alloc;
+mod bio;
+mod fio;
 mod host;
+mod iget;
 mod main;
 mod malloc;
 mod mmu;
+mod nami;
+mod prf;
+mod rdwri;
+mod subr;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Mutex, MutexGuard, Once};
 
-use crate::bio::{bread, brelse, word};
-use crate::buf::{B_BUSY, buf};
-use crate::conf::rootdev;
+use crate::alloc::{alloc, free, ialloc};
+use crate::bio::{b_addr, bread, brelse, getblk, word};
+use crate::buf::{B_BUSY, B_ERROR, B_READ, buf};
+use crate::conf::{NODEV, bdevsw, major, rootdev};
 use crate::file::file;
 use crate::filsys::mount;
-use crate::inode::{ILOCK, inode};
+use crate::inode::{IACC, IALLOC, ILOCK, IUPD, inode};
 use crate::machine::{CATCHING, Stop, p2v, spl0};
 use crate::malloc::{coremap, malloc, mfree};
 use crate::mmu::{PGSIZE, USTACK, sureg};
+use crate::nami::{namei, uchar};
 use crate::param::{NBUF, NULL, SSIZE};
 use crate::prf::panicstr;
 use crate::proc::proc;
+use crate::rdwri::{readi, writei};
 use crate::trap::{Frame, trap};
 use crate::uart;
 use crate::user::{retu, u};
@@ -90,12 +101,16 @@ pub fn kernel() -> Kernel {
         "an earlier test left the kernel running as another process"
     );
     // Nothing typed, nothing printed, interrupts on, no error, and all of
-    // the test's user memory free for it to use.
+    // the test's user memory free for it to use. The test is the
+    // super-user, as process 1 is, whatever an earlier test that failed
+    // inside `as_user` left behind.
     uart::reset();
     uart::clear();
     crate::timer::later(0);
     spl0();
     u().u_error.store(0, Relaxed);
+    u().u_uid.store(0, Relaxed);
+    u().u_gid.store(0, Relaxed);
     BRK.store(USTACK - SSIZE * PGSIZE, Relaxed);
     Kernel {
         before: census(),
@@ -553,8 +568,15 @@ pub const PC: usize = 0x1000;
 
 // The numbers of the system calls the tests make. They are V6's
 // (sysent.rs).
+pub const OPEN: usize = 5;
 pub const CLOSE: usize = 6;
+pub const CREAT: usize = 8;
+pub const LINK: usize = 9;
+pub const UNLINK: usize = 10;
+pub const CHDIR: usize = 12;
+pub const MKNOD: usize = 14;
 pub const GETPID: usize = 20;
+pub const DUP: usize = 41;
 
 /// Make system call n as the running process, with x[0] to x[3] in
 /// registers x0 to x3. x0 is where V6 has r0 (a file descriptor, for the
@@ -613,4 +635,133 @@ pub fn console() -> String {
     let out = uart::output();
     uart::clear();
     String::from_utf8_lossy(&out).into_owned()
+}
+
+// ---------------------------------------------------------------------------
+// The filesystem, for the tests of the layers below the system calls.
+
+/// The error number the kernel code just called has left in u_error, which
+/// is then cleared, as trap clears it before each system call. 0 means no
+/// error.
+pub fn error() -> u8 {
+    u().u_error.swap(0, Relaxed)
+}
+
+/// Run f as an ordinary user: with these effective user and group ids in
+/// place of the super-user's. There is no setuid system call yet, so the
+/// ids are set where it would set them.
+pub fn as_user<T>(uid: u8, gid: u8, f: impl FnOnce() -> T) -> T {
+    let up = u();
+    let was = (up.u_uid.swap(uid, Relaxed), up.u_gid.swap(gid, Relaxed));
+    let x = f();
+    up.u_uid.store(was.0, Relaxed);
+    up.u_gid.store(was.1, Relaxed);
+    x
+}
+
+/// Look a path up with namei, as a system call does: the path is put in
+/// user memory, u_dirp points at it, and namei fetches it a character at
+/// a time with uchar. What namei returns for each flag is said at
+/// nami.rs:namei. An inode it returns is locked and counted, and is the
+/// test's to iput.
+pub fn lookup(path: &str, flag: usize) -> Option<usize> {
+    u().u_dirp.store(ustr(path), Relaxed);
+    namei(&mut uchar, flag)
+}
+
+/// A new file with no name in any directory: an inode from ialloc, set up
+/// as iget.rs:maknode sets one up, but for the name and the link. It is in
+/// core, locked, with one reference and a link count of 0. `mode` is its
+/// type and permissions. The iput that gives up the reference removes the
+/// file and everything it has on the disk (iget.rs:iput), which is how a
+/// test that uses one leaves nothing behind.
+pub fn nameless(mode: u16) -> usize {
+    let ip = ialloc(rootdev).expect("the disk has a free inode");
+    inode[ip].i_flag.fetch_or(IACC | IUPD, Relaxed);
+    inode[ip].i_mode.store(IALLOC | mode, Relaxed);
+    ip
+}
+
+/// Write bytes to the file with inode ip at this offset, as the write
+/// system call does: from user memory, with writei. Returns how many
+/// bytes were written. The error, if any, is left in u_error. The bytes
+/// must fit in what is left of the test's user memory (16 KiB in all).
+pub fn write_at(ip: usize, offset: usize, bytes: &[u8]) -> usize {
+    let mark = BRK.load(Relaxed);
+    let a = ubuf(bytes.len());
+    poke(a, bytes);
+    let up = u();
+    up.u_base.store(a, Relaxed);
+    up.u_count.store(bytes.len(), Relaxed);
+    up.u_offset.store(offset, Relaxed);
+    up.u_segflg.store(0, Relaxed);
+    writei(ip);
+    BRK.store(mark, Relaxed);
+    bytes.len() - up.u_count.load(Relaxed)
+}
+
+/// Read up to n bytes of the file with inode ip from this offset, as the
+/// read system call does: into user memory, with readi. Returns the bytes
+/// that were read. The error, if any, is left in u_error.
+pub fn read_at(ip: usize, offset: usize, n: usize) -> Vec<u8> {
+    let mark = BRK.load(Relaxed);
+    let a = ubuf(n);
+    let up = u();
+    up.u_base.store(a, Relaxed);
+    up.u_count.store(n, Relaxed);
+    up.u_offset.store(offset, Relaxed);
+    up.u_segflg.store(0, Relaxed);
+    readi(ip);
+    BRK.store(mark, Relaxed);
+    peek(a, n - up.u_count.load(Relaxed))
+}
+
+/// Block blkno of the root disk as it is on the disk itself, whatever the
+/// buffer cache holds for it: a block a test has written with bdwrite is
+/// not here until the cache writes it.
+///
+/// The disk's bytes are private to rd.rs, so this asks the driver, as
+/// bread does, but with a buffer that belongs to no device, which the
+/// cache will not find when it is asked for the block.
+pub fn on_disk(blkno: usize) -> Vec<u8> {
+    let bp = getblk(NODEV, 0);
+    let rbp = &buf[bp];
+    rbp.b_dev.store(rootdev, Relaxed);
+    rbp.b_blkno.store(blkno, Relaxed);
+    rbp.b_flags.fetch_or(B_READ, Relaxed);
+    (bdevsw[major(rootdev)].d_strategy)(bp);
+    assert_eq!(rbp.b_flags.load(Relaxed) & B_ERROR, 0, "no block {blkno}");
+    let bytes = b_addr(bp).iter().map(|b| b.load(Relaxed)).collect();
+    rbp.b_dev.store(NODEV, Relaxed);
+    brelse(bp);
+    bytes
+}
+
+/// Word i of a block that `on_disk` returned: the block seen as 256
+/// 16-bit numbers, low byte first (bio.rs:word).
+pub fn word_of(block: &[u8], i: usize) -> u16 {
+    u16::from_le_bytes([block[2 * i], block[2 * i + 1]])
+}
+
+/// Fill the root disk: take every free block but `leave` of them, as a
+/// program that wrote a very large file would. Returns the blocks taken,
+/// for `give_blocks`. The next `leave` calls of alloc succeed, and the
+/// one after finds no space.
+pub fn take_blocks(leave: usize) -> Vec<usize> {
+    let n = free_blocks() - leave;
+    (0..n)
+        .map(|_| {
+            let bp = alloc(rootdev).expect("a free block");
+            brelse(bp);
+            buf[bp].b_blkno.load(Relaxed)
+        })
+        .collect()
+}
+
+/// Free the blocks `take_blocks` took, last taken first, which leaves the
+/// free list in the order it had.
+pub fn give_blocks(held: Vec<usize>) {
+    for &bn in held.iter().rev() {
+        free(rootdev, bn);
+    }
 }
