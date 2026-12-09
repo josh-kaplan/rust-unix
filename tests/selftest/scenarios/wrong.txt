@@ -1,0 +1,8 @@
+# For the runner's own tests: the system prints the wrong thing.
+
+title: the wrong output fails
+verifies: KRN-1
+
+type: echo hello
+timeout: 1
+expect: goodbye

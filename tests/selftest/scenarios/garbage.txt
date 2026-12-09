@@ -1,0 +1,8 @@
+# For the runner's own tests: output that is not text is shown readably.
+
+title: control characters are made visible
+verifies: KRN-1
+
+type: garbage
+timeout: 1
+expect: no such text

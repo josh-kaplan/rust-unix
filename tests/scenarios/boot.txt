@@ -1,0 +1,24 @@
+# The system starts, says so on its serial console, and gives a shell that
+# reads what is typed.
+#
+# The first two lines are the kernel's (kernel/src/main.rs:main), printed
+# before any process exists. The number after "mem =" is the memory left
+# for programs, in KiB; it changes whenever the kernel's size does, so it
+# is not checked. The third line is printed by /etc/init, the first
+# program (user/src/bin/init.rs), and the prompt by the shell that init
+# starts (user/src/bin/sh.rs). Reaching the prompt shows that the kernel
+# found its root filesystem, ran a program from it, and that the program
+# could open the console.
+
+title: the system boots to a shell prompt
+verifies: PLT-2, PLT-3
+
+expect: Initializing kernel ...
+expect: mem =
+expect: os-unix-v6: the commands are in /bin
+expect: "% "
+
+# The console is read as well as written: Enter alone is a command line
+# with no command, and the shell answers with another prompt.
+type:
+expect: "% "

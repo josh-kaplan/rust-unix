@@ -1,0 +1,23 @@
+# The shell runs a program and comes back.
+#
+# "echo" is not part of the shell. It is the file /bin/echo
+# (user/src/bin/echo.rs), which prints its arguments. To run it the shell
+# makes a copy of itself (fork), the copy becomes echo (exec), echo prints
+# and ends (exit), and the shell, which was waiting for it (wait), prints
+# its prompt again. So one line of output and a prompt show all four
+# working, and a file being read from the disk.
+#
+# The terminal shows the command as it is typed, so "hello" is on the
+# screen twice. The first is the echo of the typing. The runner looks only
+# at what comes after the typed line: the second, which is echo's output.
+
+title: echo prints its arguments
+verifies: KRN-1
+
+expect: "% "
+type: echo hello
+# What the shell would say if it could not find or run the program.
+absent: not found
+absent: cannot run
+expect: hello
+expect: "% "

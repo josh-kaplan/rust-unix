@@ -1,0 +1,8 @@
+# For the runner's own tests: the system exits in the middle.
+
+title: a system that exits fails at once
+verifies: KRN-1
+
+type: exit
+timeout: 30
+expect: "% "
