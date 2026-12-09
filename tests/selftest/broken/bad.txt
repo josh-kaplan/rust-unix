@@ -1,0 +1,5 @@
+title: a scenario with a mistake in it
+verifies: KRN-1
+
+type: echo hello
+expcet: hello

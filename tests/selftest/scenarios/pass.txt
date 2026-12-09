@@ -1,0 +1,36 @@
+# For the runner's own tests: every kind of step, against the fake system
+# (src/bin/fake.rs). Not a test of the real system.
+
+title: every kind of step passes
+verifies: KRN-1, USR-1
+
+# What is printed while the system starts can be expected, in order.
+expect: Initializing fake
+expect: mem =
+expect: "% "
+
+type: echo hello
+absent: not found
+expect: hello
+expect: "% "
+
+# A program that reads what is typed, until control-D.
+type: cat
+type: one line
+expect: one line
+key: ^D
+expect: "% "
+
+# A program that never ends, until control-C.
+type: hang
+key: ^C
+timeout: 5
+expect: "% "
+
+# A line that is not echoed.
+type: secret
+expect: Password:
+type-no-echo: xyzzy
+absent: xyzzy
+expect: 5 characters
+expect: "% "

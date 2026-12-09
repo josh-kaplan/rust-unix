@@ -10,17 +10,18 @@
 
 ## Commands
 
-`make` runs from the top of the repository. `cargo` runs from inside a package's own directory (`kernel/`, `user/`
-or `mkfs/`), because that is where it finds `.cargo/config.toml`, which says what machine to build for.
+`make` runs from the top of the repository. `cargo` runs from inside a package's own directory (`kernel/`, `user/`,
+`mkfs/` or `tests/`), because that is where it finds `.cargo/config.toml`, which says what machine to build for.
 
 | To | Run | Where |
 |---|---|---|
 | Build everything | `make` | top |
 | Boot it in QEMU | `make run` | top |
 | Remove everything built | `make clean` | top |
-| Run the host tests | `cargo test` | `mkfs/` |
-| Check formatting | `cargo fmt --check` | each package |
-| Lint | `cargo clippy --release` | each package |
+| Run the tests that need no QEMU | `make test-host` | top |
+| Run the tests that boot the system in QEMU | `make test-qemu` | top |
+| Run both | `make test` | top |
+| Check formatting and lint every package | `make lint` | top |
 
 `make run` puts the serial console on your terminal: what you type goes to the system. Quit with Ctrl-C. It runs
 `qemu-system-aarch64 -M raspi3b -kernel kernel/kernel8.img -display none -serial stdio`.
@@ -45,9 +46,25 @@ Running `cargo build` or `cargo clippy` in `kernel/` directly needs `fs/fs.img` 
 
 ## Tests
 
-- **`mkfs`** has host tests: `cargo test` in `mkfs/`.
-- **The kernel and the user programs have no automated tests.** Each step is tested by booting in QEMU and typing,
-  or piping, commands at the shell. What was run for a step is listed in its note under "What was tested".
+There are two kinds, and `make test` runs both.
+
+**`make test-host`** runs the tests that need only the build machine: `cargo test` in `mkfs/`, the kernel's own
+tests (the kernel built as an ordinary program, with stand-ins for the hardware:
+[ADR-0032](adr/0032-kernel-host-tests.md)), and `cargo test` in `tests/`, which tests the runner described next
+against a stand-in for the system.
+
+**`make test-qemu`** tests the whole system from outside. It builds the kernel image, and then for each scenario
+in `tests/scenarios/` it starts the system in QEMU, types at its serial console and checks what the system
+prints. It needs `qemu-system-aarch64` on the `PATH`. If QEMU is missing it stops at once with an error that
+says so, and reports no test as passed or failed. It prints one line for each scenario (`PASS` or `FAIL`, and
+for a failure what the system printed) and a summary, and fails if any scenario did.
+[tests/README.md](../tests/README.md) describes the scenarios, how to run one, how to watch the console, and
+how to allow more time on a slow machine (`TEST_TIME_SCALE=5 make test-qemu`).
+
+`make test-qemu` has not yet been run on a machine that has QEMU: see "What has not been tried" in
+[tests/README.md](../tests/README.md).
+
+**`make lint`** runs `cargo fmt --check` and `cargo clippy`, with every warning an error, in each package.
 
 ## Real hardware
 

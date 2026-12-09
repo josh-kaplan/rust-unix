@@ -1,0 +1,15 @@
+[package]
+name = "runner"
+version = "0.1.0"
+edition = "2024"
+# "cargo run" means the runner, not the fake system beside it (src/bin/fake.rs).
+default-run = "runner"
+
+[dependencies]
+
+# The runner's tests of itself: they run it against the fake system. Cargo
+# would look for them in a directory called tests, and one tests inside
+# another is one too many.
+[[test]]
+name = "selftest"
+path = "selftest/main.rs"

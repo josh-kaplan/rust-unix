@@ -1,0 +1,8 @@
+# For the runner's own tests: the system stops answering.
+
+title: no answer fails when the time is up
+verifies: KRN-1
+
+type: hang
+timeout: 1
+expect: "% "
